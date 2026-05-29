@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 리터러시 3일차 — 나만의 AI 프로젝트</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0a1f;
+    --surface: #161229;
+    --surface2: #1f1a35;
+    --surface3: #2a2347;
+    /* Day 3 — 보라·핑크·골드 (창조·완성·축제) */
+    --accent: #a78bfa;      /* 보라 */
+    --accent2: #ec4899;     /* 핑크 */
+    --accent3: #fbbf24;     /* 골드 */
+    --accent4: #fb923c;     /* 오렌지 */
+    --accent5: #22d3ee;     /* 시안 (서브) */
+    --text: #f0f4ff; --muted: #9aa0c5;
+    --border: rgba(255,255,255,0.08); --border-strong: rgba(255,255,255,0.15);
+  }
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: 'Noto Sans KR', sans-serif; overflow: hidden;
+  }
+  .grid-bg {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(rgba(167,139,250,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(167,139,250,.05) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+  .glow-orb { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; filter: blur(80px); }
+  .orb1 { width: 500px; height: 500px; background: radial-gradient(circle, rgba(167,139,250,.15) 0%, transparent 70%); top: -100px; right: -100px; }
+  .orb2 { width: 400px; height: 400px; background: radial-gradient(circle, rgba(236,72,153,.12) 0%, transparent 70%); bottom: -80px; left: -80px; }
+  .orb3 { width: 350px; height: 350px; background: radial-gradient(circle, rgba(251,191,36,.08) 0%, transparent 70%); top: 30%; left: 40%; }
+
+  #deck { width: 100vw; height: 100vh; position: relative; overflow: hidden; }
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 48px 72px; opacity: 0; transform: translateY(40px);
+    pointer-events: none; transition: opacity 0s, transform 0s; z-index: 1;
+  }
+  .slide.active {
+    opacity: 1; transform: translateY(0); pointer-events: auto;
+    transition: opacity 0.6s cubic-bezier(.4,0,.2,1), transform 0.6s cubic-bezier(.4,0,.2,1);
+    z-index: 2;
+  }
+  .slide.exit {
+    opacity: 0; transform: translateY(-30px); pointer-events: none;
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  #progress-bar {
+    position: fixed; top: 0; left: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3));
+    transition: width 0.5s ease; z-index: 100;
+  }
+  #chapter-tag {
+    position: fixed; top: 24px; right: 32px;
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    letter-spacing: 2px; color: var(--muted); z-index: 100;
+    background: rgba(13,10,31,.6); backdrop-filter: blur(8px);
+    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+  }
+  #nav {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 14px; z-index: 100;
+  }
+  .nav-btn {
+    width: 42px; height: 42px; border-radius: 12px;
+    border: 1px solid var(--border); background: rgba(255,255,255,.05);
+    color: var(--text); font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all .2s; backdrop-filter: blur(8px);
+  }
+  .nav-btn:hover { background: rgba(167,139,250,.18); border-color: var(--accent); transform: scale(1.05); }
+  #slide-counter { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--muted); min-width: 60px; text-align: center; }
+  .slide-tag {
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    color: var(--accent); letter-spacing: 2.5px; text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .slide-title {
+    font-size: clamp(28px, 3.8vw, 50px); font-weight: 900; line-height: 1.15;
+    background: linear-gradient(90deg, #fff, var(--muted));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .slide-subtitle { font-size: clamp(15px, 1.5vw, 19px); color: var(--muted); margin-top: 14px; line-height: 1.6; font-weight: 300; }
+  .divider {
+    width: 56px; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px; margin-top: 16px;
+  }
+  .slide-header { width: 100%; margin-bottom: 32px; max-width: 1300px; }
+  .slide-header.center { text-align: center; }
+  .slide-header.center .divider { margin: 16px auto 0; }
+
+  /* COVER */
+  .cover-tag {
+    display: inline-block; font-family: 'Space Mono', monospace; font-size: 11px;
+    letter-spacing: 3px; color: var(--accent3); text-transform: uppercase;
+    border: 1px solid rgba(251,191,36,.4); padding: 7px 18px; border-radius: 20px;
+    margin-bottom: 36px; background: rgba(251,191,36,.08);
+  }
+  .cover-title {
+    font-size: clamp(40px, 6vw, 84px); font-weight: 900; line-height: 1.1; margin-bottom: 18px;
+    background: linear-gradient(135deg, #fff 20%, var(--accent) 50%, var(--accent2) 80%, var(--accent3) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    text-align: center;
+  }
+  .cover-sub { font-size: clamp(18px, 2.2vw, 26px); color: var(--muted); font-weight: 300; margin-bottom: 56px; text-align: center; }
+  .cover-meta { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+  .meta-chip { display: flex; align-items: center; gap: 8px; background: var(--surface2); border: 1px solid var(--border); padding: 10px 20px; border-radius: 12px; font-size: 14px; }
+
+  /* CHAPTER COVER */
+  .chapter-cover { text-align: center; }
+  .chapter-num { font-family: 'Space Mono', monospace; font-size: 14px; color: var(--accent); letter-spacing: 4px; margin-bottom: 16px; }
+  .chapter-big {
+    font-size: clamp(140px, 18vw, 240px); font-weight: 900; line-height: 0.85;
+    background: linear-gradient(135deg, var(--accent), var(--accent2) 60%, var(--accent3));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    letter-spacing: -4px; margin-bottom: 24px;
+  }
+  .chapter-title-text { font-size: clamp(28px, 3.5vw, 44px); font-weight: 700; }
+  .chapter-desc { font-size: 18px; color: var(--muted); margin-top: 14px; max-width: 740px; line-height: 1.6; }
+
+  /* BIG QUOTE */
+  .big-quote { text-align: center; max-width: 1100px; }
+  .quote-mark { font-family: serif; font-size: 80px; color: var(--accent); line-height: 0.5; margin-bottom: 10px; }
+  .quote-text { font-size: clamp(24px, 3.5vw, 40px); font-weight: 700; line-height: 1.4; margin-bottom: 24px; }
+  .quote-text em {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; font-style: normal;
+  }
+  .quote-author { font-size: 14px; color: var(--muted); }
+
+  /* JOURNEY MAP (3일 빌드업) */
+  .journey-map {
+    display: grid; grid-template-columns: 1fr 50px 1fr 50px 1fr;
+    gap: 0; width: 100%; max-width: 1300px; align-items: stretch;
+  }
+  .jm-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 24px 22px;
+    position: relative; overflow: hidden;
+  }
+  .jm-card.day1 { border-color: rgba(34,211,238,.25); }
+  .jm-card.day2 { border-color: rgba(52,211,153,.25); }
+  .jm-card.day3 {
+    border-color: rgba(167,139,250,.5);
+    background: linear-gradient(135deg, rgba(167,139,250,.1), rgba(236,72,153,.05));
+  }
+  .jm-tag {
+    display: inline-block; font-family: 'Space Mono', monospace; font-size: 10px;
+    letter-spacing: 2px; padding: 3px 10px; border-radius: 6px;
+    margin-bottom: 10px; font-weight: 700;
+  }
+  .jm-card.day1 .jm-tag { background: rgba(34,211,238,.15); color: var(--accent5); }
+  .jm-card.day2 .jm-tag { background: rgba(52,211,153,.15); color: #34d399; }
+  .jm-card.day3 .jm-tag { background: rgba(167,139,250,.2); color: var(--accent); }
+  .jm-name { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+  .jm-desc { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 10px; }
+  .jm-result { font-size: 12px; color: #d0d8f0; line-height: 1.6;
+    padding-top: 10px; border-top: 1px dashed var(--border); }
+  .jm-result strong { color: var(--accent3); }
+  .jm-arrow { display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--accent); }
+
+  /* DOMAIN GRID */
+  .domain-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; max-width: 1300px; }
+  .dm-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px; transition: all .3s;
+  }
+  .dm-card:hover { transform: translateY(-3px); border-color: rgba(167,139,250,.4); }
+  .dm-icon { font-size: 32px; margin-bottom: 10px; }
+  .dm-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .dm-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  /* WARNING / DANGER */
+  .warning-box {
+    background: linear-gradient(135deg, rgba(251,146,60,.08), rgba(236,72,153,.06));
+    border: 1px solid rgba(251,146,60,.3);
+    border-radius: 20px; padding: 32px;
+    width: 100%; max-width: 1100px;
+  }
+  .wb-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .wb-icon { font-size: 28px; }
+  .wb-title { font-size: 20px; font-weight: 700; color: var(--accent4); }
+  .wb-body { font-size: 15px; color: #d0d8f0; line-height: 1.8; }
+  .wb-body strong { color: var(--accent3); }
+
+  /* COMPARE 2COL */
+  .compare-2col {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+    width: 100%; max-width: 1200px;
+  }
+  .c2-col {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 24px;
+  }
+  .c2-col.no { border-color: rgba(251,113,133,.3); }
+  .c2-col.yes { border-color: rgba(167,139,250,.4); }
+  .c2-label {
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    letter-spacing: 1.5px; padding: 4px 12px; border-radius: 6px;
+    display: inline-block; margin-bottom: 14px; font-weight: 700;
+  }
+  .c2-col.no .c2-label { color: #fb7185; background: rgba(251,113,133,.12); }
+  .c2-col.yes .c2-label { color: var(--accent); background: rgba(167,139,250,.15); }
+  .c2-title { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+  .c2-list { list-style: none; }
+  .c2-list li {
+    font-size: 14px; color: #d0d8f0; line-height: 1.8;
+    padding-left: 22px; position: relative;
+  }
+  .c2-col.no .c2-list li::before { content: '✗'; position: absolute; left: 0; color: #fb7185; font-weight: 700; }
+  .c2-col.yes .c2-list li::before { content: '✓'; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+
+  /* CHECK 5 */
+  .checklist-5 { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 1100px; }
+  .cl5-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px 22px;
+    display: grid; grid-template-columns: 48px 1fr; gap: 18px; align-items: center;
+  }
+  .cl5-num {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .cl5-text { font-size: 14px; line-height: 1.6; }
+  .cl5-text strong { color: var(--accent); }
+
+  /* AGENT CONDITIONS 4 */
+  .agent-conditions {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+    width: 100%; max-width: 1300px;
+  }
+  .ac-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px 18px;
+    transition: all .3s; position: relative; overflow: hidden;
+  }
+  .ac-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+  .ac-card:hover { transform: translateY(-3px); }
+  .ac-emoji { font-size: 32px; margin-bottom: 10px; }
+  .ac-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .ac-desc { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* DESIGN STEPS - 5 STEPS WITH PROMPT */
+  .design-steps {
+    display: flex; flex-direction: column; gap: 12px;
+    width: 100%; max-width: 1200px;
+  }
+  .ds-step {
+    display: grid; grid-template-columns: 60px 1fr 360px;
+    gap: 18px; align-items: stretch;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px 22px;
+  }
+  .ds-num {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; font-weight: 800; font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+    align-self: center;
+  }
+  .ds-content { display: flex; flex-direction: column; justify-content: center; }
+  .ds-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+  .ds-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .ds-prompt {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    color: #d0d8f0; line-height: 1.6; white-space: pre-wrap; word-break: keep-all;
+    align-self: center;
+  }
+
+  /* PROJECT TYPES (4 cards big) */
+  .project-types {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px;
+    width: 100%; max-width: 1200px;
+  }
+  .pt-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; padding: 24px;
+    position: relative; overflow: hidden;
+    transition: all .3s;
+  }
+  .pt-card:hover { transform: translateY(-4px); border-color: rgba(167,139,250,.4); }
+  .pt-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+  .pt-emoji { font-size: 36px; margin-bottom: 12px; }
+  .pt-title { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+  .pt-who {
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    color: var(--accent); letter-spacing: 1.5px; margin-bottom: 12px;
+  }
+  .pt-output { font-size: 13px; color: #d0d8f0; line-height: 1.7; margin-bottom: 10px; }
+  .pt-output strong { color: var(--accent3); }
+  .pt-prompt {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px;
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    color: #d0d8f0; line-height: 1.6;
+    margin-top: 10px;
+  }
+
+  /* DEMO SHOWCASE - 소상공인 매뉴얼 시연 */
+  .demo-box {
+    width: 100%; max-width: 1200px;
+    background: linear-gradient(135deg, rgba(167,139,250,.08), rgba(251,191,36,.05));
+    border: 2px solid rgba(167,139,250,.3);
+    border-radius: 24px; padding: 32px;
+    position: relative; overflow: hidden;
+  }
+  .demo-box::before {
+    content: 'LIVE DEMO'; position: absolute; top: -12px; left: 32px;
+    font-family: 'Space Mono', monospace; font-size: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    padding: 4px 14px; border-radius: 6px; letter-spacing: 2px; font-weight: 700;
+  }
+  .demo-title { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+  .demo-sub { font-size: 14px; color: var(--muted); margin-bottom: 20px; }
+  .demo-flow {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    margin-top: 16px;
+  }
+  .df-step {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 12px;
+    text-align: center;
+  }
+  .df-num {
+    font-family: 'Space Mono', monospace; font-size: 10px;
+    color: var(--accent); letter-spacing: 1.5px; margin-bottom: 6px;
+  }
+  .df-emoji { font-size: 24px; margin-bottom: 6px; }
+  .df-text { font-size: 11px; color: #d0d8f0; line-height: 1.5; font-weight: 500; }
+
+  /* DECISION FRAMEWORK */
+  .decision-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+    width: 100%; max-width: 1200px;
+  }
+  .dg-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px;
+  }
+  .dg-q {
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    color: var(--accent); letter-spacing: 1.5px; margin-bottom: 8px;
+  }
+  .dg-title { font-size: 17px; font-weight: 700; margin-bottom: 12px; line-height: 1.4; }
+  .dg-examples {
+    background: var(--bg); border-left: 2px solid var(--accent);
+    padding: 10px 14px; border-radius: 6px;
+    font-size: 12px; color: #c0c8e0; line-height: 1.7;
+  }
+  .dg-examples strong { color: var(--accent3); }
+
+  /* CONNECTORS */
+  .connectors-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+    width: 100%; max-width: 1200px;
+  }
+  .cg-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+    transition: all .3s;
+  }
+  .cg-card:hover { transform: translateY(-2px); border-color: rgba(167,139,250,.3); }
+  .cg-app { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .cg-app-icon { font-size: 26px; }
+  .cg-app-name { font-size: 15px; font-weight: 700; }
+  .cg-use { font-size: 12px; color: var(--muted); line-height: 1.6; margin-bottom: 10px; }
+  .cg-example {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px;
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    color: #d0d8f0; line-height: 1.5;
+  }
+
+  /* ROADMAP */
+  .roadmap {
+    display: flex; flex-direction: column; gap: 14px;
+    width: 100%; max-width: 1000px;
+  }
+  .rm-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 22px;
+    display: grid; grid-template-columns: 80px 1fr; gap: 20px; align-items: center;
+  }
+  .rm-period {
+    font-family: 'Space Mono', monospace; font-size: 12px;
+    color: var(--accent3); letter-spacing: 1.5px;
+    background: rgba(251,191,36,.1); padding: 8px 0;
+    border-radius: 8px; text-align: center; font-weight: 700;
+  }
+  .rm-content h4 { font-size: 15px; margin-bottom: 4px; color: var(--text); }
+  .rm-content p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  /* RESOURCES */
+  .resources-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+    width: 100%; max-width: 1200px;
+  }
+  .rc-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 22px;
+  }
+  .rc-tag {
+    font-family: 'Space Mono', monospace; font-size: 10px;
+    color: var(--accent); letter-spacing: 1.5px; margin-bottom: 6px;
+  }
+  .rc-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .rc-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .rc-desc strong { color: var(--accent3); }
+
+  /* CHECKLIST */
+  .checklist { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 900px; }
+  .check-item {
+    display: flex; align-items: center; gap: 16px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 22px;
+  }
+  .check-box {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 14px;
+  }
+  .check-text { font-size: 15px; }
+
+  /* GRADUATION (special) */
+  .graduation {
+    text-align: center; max-width: 1100px;
+  }
+  .grad-emoji {
+    font-size: 80px; margin-bottom: 20px;
+    animation: bounce 2s ease-in-out infinite;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  .grad-title {
+    font-size: clamp(36px, 5vw, 60px); font-weight: 900;
+    background: linear-gradient(135deg, var(--accent3), var(--accent2), var(--accent));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; margin-bottom: 16px; line-height: 1.2;
+  }
+  .grad-sub {
+    font-size: 18px; color: #d0d8f0; line-height: 1.8;
+    margin-bottom: 32px;
+  }
+  .grad-sub em {
+    color: var(--accent3); font-style: normal; font-weight: 700;
+  }
+
+  /* PROMPT BOX */
+  .prompt-box {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+    font-family: 'Space Mono', monospace; font-size: 13px;
+    color: #d0d8f0; line-height: 1.7;
+    white-space: pre-wrap; word-break: keep-all;
+  }
+
+  /* REAL CASE STUDY CARDS */
+  .case-card {
+    width: 100%; max-width: 1200px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 28px 32px;
+    position: relative; overflow: hidden;
+  }
+  .case-card.danger { border-color: rgba(251,113,133,.35); background: linear-gradient(135deg, rgba(251,113,133,.06), rgba(251,146,60,.04)); }
+  .case-card.warn { border-color: rgba(251,191,36,.35); background: linear-gradient(135deg, rgba(251,191,36,.06), rgba(251,146,60,.04)); }
+  .case-card.alert { border-color: rgba(236,72,153,.35); background: linear-gradient(135deg, rgba(236,72,153,.06), rgba(167,139,250,.04)); }
+  .case-card::before {
+    content: 'REAL CASE'; position: absolute; top: -12px; left: 32px;
+    font-family: 'Space Mono', monospace; font-size: 10px;
+    background: var(--accent2); color: #fff;
+    padding: 4px 14px; border-radius: 6px; letter-spacing: 2px; font-weight: 700;
+  }
+  .case-card.danger::before { background: #fb7185; content: 'CASE 01 · 클라우드 검열'; }
+  .case-card.warn::before { background: var(--accent3); color: #0d0a1f; content: 'CASE 02 · 법적 처벌'; }
+  .case-card.alert::before { background: var(--accent2); content: 'CASE 03 · SNS 일상'; }
+
+  .case-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+    margin-top: 4px;
+  }
+  .case-left {
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .case-flag {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--muted);
+    font-family: 'Space Mono', monospace; letter-spacing: 1px;
+  }
+  .case-headline {
+    font-size: 22px; font-weight: 800; line-height: 1.35;
+    color: var(--text);
+  }
+  .case-headline em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--accent2), var(--accent3));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .case-meta {
+    font-size: 12px; color: var(--muted); line-height: 1.6;
+    padding-top: 10px; border-top: 1px dashed var(--border);
+  }
+  .case-right {
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .case-section h5 {
+    font-family: 'Space Mono', monospace; font-size: 10px;
+    color: var(--accent); letter-spacing: 2px; margin-bottom: 6px;
+  }
+  .case-section p {
+    font-size: 13px; color: #d0d8f0; line-height: 1.7;
+  }
+  .case-section p strong {
+    color: var(--accent3);
+  }
+  .case-lesson {
+    background: var(--bg); border-left: 3px solid var(--accent2);
+    padding: 12px 16px; border-radius: 8px;
+    font-size: 13px; color: #e8e0f5; line-height: 1.7;
+    margin-top: 6px;
+  }
+  .case-lesson strong { color: var(--accent2); }
+
+  /* ===== USAGE POLICY MODULE (Ch.1 보충) ===== */
+  .chip-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; max-width: 1200px; }
+  .chip { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; display: flex; gap: 12px; align-items: flex-start; }
+  .chip.bad { border-color: rgba(251,113,133,.28); }
+  .chip-ico { font-size: 24px; flex-shrink: 0; }
+  .chip-body h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .chip-body p { font-size: 12px; color: var(--muted); line-height: 1.55; }
+
+  .risk-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 1200px; }
+  .risk-item { background: var(--surface); border: 1px solid rgba(251,146,60,.22); border-radius: 12px; padding: 14px 18px; display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; }
+  .risk-item .ri-x { color: var(--accent4); font-weight: 800; font-size: 16px; }
+  .risk-item .ri-t { font-size: 13.5px; line-height: 1.55; color: #e8e0f5; }
+  .risk-item .ri-t strong { color: var(--accent3); }
+
+  .case-card.vaccine::before { background: #fb7185; content: 'CASE · 백신/보안'; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; width: 100%; max-width: 1150px; }
+  .tc-col { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+  .tc-col h3 { font-size: 17px; font-weight: 800; margin-bottom: 6px; }
+  .tc-col .tc-sub { font-size: 12px; color: var(--accent); font-family: 'Space Mono', monospace; letter-spacing: 1px; margin-bottom: 14px; }
+  .tc-col ul { list-style: none; }
+  .tc-col li { font-size: 13.5px; color: #d0d8f0; line-height: 1.7; padding-left: 22px; position: relative; margin-bottom: 4px; }
+  .tc-col li::before { content: '•'; position: absolute; left: 4px; color: var(--accent2); font-weight: 700; }
+  .tc-col .tag-hr { display:inline-block; font-size:11px; color:var(--accent3); background:rgba(251,191,36,.12); padding:3px 10px; border-radius:6px; margin-bottom:10px; font-weight:700; }
+
+  .note-foot { margin-top: 18px; font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
+  .note-foot strong { color: var(--accent); }
+
+  /* SOURCE NOTE */
+  .src-note {
+    margin-top: 16px; font-size: 11px; color: var(--muted);
+    text-align: center; font-family: 'Space Mono', monospace; letter-spacing: .5px;
+  }
+
+  /* STAGGER */
+  .stagger > * { opacity: 0; transform: translateY(20px); transition: opacity 0.5s ease, transform 0.5s ease; }
+  .slide.active .stagger > *:nth-child(1) { opacity: 1; transform: none; transition-delay: 0.1s; }
+  .slide.active .stagger > *:nth-child(2) { opacity: 1; transform: none; transition-delay: 0.2s; }
+  .slide.active .stagger > *:nth-child(3) { opacity: 1; transform: none; transition-delay: 0.3s; }
+  .slide.active .stagger > *:nth-child(4) { opacity: 1; transform: none; transition-delay: 0.4s; }
+  .slide.active .stagger > *:nth-child(5) { opacity: 1; transform: none; transition-delay: 0.5s; }
+  .slide.active .stagger > *:nth-child(6) { opacity: 1; transform: none; transition-delay: 0.6s; }
+  .slide.active .stagger > *:nth-child(7) { opacity: 1; transform: none; transition-delay: 0.7s; }
+  .slide.active .stagger > *:nth-child(8) { opacity: 1; transform: none; transition-delay: 0.8s; }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="glow-orb orb1"></div>
+<div class="glow-orb orb2"></div>
+<div class="glow-orb orb3"></div>
+<div id="progress-bar"></div>
+<div id="chapter-tag">DAY 03 · 나만의 AI 프로젝트</div>
+
+<div id="deck">
+
+  <!-- 1: 표지 -->
+  <div class="slide active" data-chapter="DAY 03 · 나만의 AI 프로젝트">
+    <div class="cover-tag">중랑여성인력개발센터 · DAY 03 · FINAL</div>
+    <h1 class="cover-title">나만의<br>AI 프로젝트</h1>
+    <p class="cover-sub">AI 비서를 설계하고, 내 결과물을 만든다 — 3일차 (4H)</p>
+    <div class="cover-meta">
+      <div class="meta-chip"><span>👨‍🏫</span><span>강사 오정협</span></div>
+      <div class="meta-chip"><span>⏰</span><span>14:00 – 18:00</span></div>
+      <div class="meta-chip"><span>🎓</span><span>수료의 날</span></div>
+    </div>
+  </div>
+
+  <!-- 2: 마지막 시간 인사 -->
+  <div class="slide" data-chapter="DAY 03 · 나만의 AI 프로젝트">
+    <div class="big-quote">
+      <div class="quote-mark">"</div>
+      <div class="quote-text">
+        벌써<br>
+        <em>마지막 시간</em>이에요.
+      </div>
+      <div class="quote-author" style="margin-top:20px;font-size:16px;color:#d0d8f0;line-height:1.7;">
+        1일차 — AI와 친해졌고<br>
+        2일차 — AI로 일하기 시작했고<br>
+        오늘 3일차 — <strong style="color:var(--accent);">진짜 '내 것'을 만듭니다.</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3: 3일간의 여정 빌드업 -->
+  <div class="slide" data-chapter="Warm-up · 3일간의 여정">
+    <div class="slide-header center">
+      <div class="slide-tag">The Journey</div>
+      <h2 class="slide-title">3일간의 빌드업 — 우리는 어디까지 왔나</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="journey-map stagger">
+      <div class="jm-card day1">
+        <span class="jm-tag">DAY 01</span>
+        <div class="jm-name">AI와 만나기</div>
+        <div class="jm-desc">Claude 세팅, 프롬프트 공식, 기능 3종 (Chats·Projects·Artifacts)</div>
+        <div class="jm-result">결과: <strong>AI를 두려워하지 않는 사람</strong></div>
+      </div>
+      <div class="jm-arrow">→</div>
+      <div class="jm-card day2">
+        <span class="jm-tag">DAY 02</span>
+        <div class="jm-name">AI로 일하기</div>
+        <div class="jm-desc">프레임워크 개념, Project + 지침서, 이메일·자소서·정보 분석</div>
+        <div class="jm-result">결과: <strong>AI 직원 2명 (이메일 비서·이력서 코치)</strong></div>
+      </div>
+      <div class="jm-arrow">→</div>
+      <div class="jm-card day3">
+        <span class="jm-tag">DAY 03 ⭐</span>
+        <div class="jm-name">나만의 AI</div>
+        <div class="jm-desc">윤리·이용정책 · 나만의 AI 비서 앱 설계·제작</div>
+        <div class="jm-result">결과: <strong>내가 직접 만든 '나만의 AI 비서 앱'</strong></div>
+      </div>
+    </div>
+    <p style="margin-top: 28px; font-size: 16px; color: var(--muted); text-align: center; max-width: 1000px;">
+      오늘 끝나면 여러분은 <strong style="color:var(--accent);">'AI 사용자'</strong>가 아니라 <strong style="color:var(--accent3);">'AI 설계자'</strong>가 됩니다.
+    </p>
+  </div>
+
+  <!-- 4: 오늘의 여정 -->
+  <div class="slide" data-chapter="DAY 03 · 나만의 AI 프로젝트">
+    <div class="slide-header center">
+      <div class="slide-tag">Today's Journey</div>
+      <h2 class="slide-title">오늘의 4개 챕터</h2>
+      <p class="slide-subtitle">윤리부터 시작해서 실제 작품까지 — 진짜 완성합니다.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="domain-grid stagger" style="grid-template-columns: repeat(4, 1fr); max-width: 1300px;">
+      <div class="dm-card">
+        <div class="dm-icon">🛡️</div>
+        <div class="dm-title">Ch.1 윤리·저작권</div>
+        <div class="dm-desc">실제 사례로 배우는<br>안전 활용법 (50분)</div>
+      </div>
+      <div class="dm-card">
+        <div class="dm-icon">🤖</div>
+        <div class="dm-title">Ch.2 비서 설계</div>
+        <div class="dm-desc">어떤 비서일지<br>정하기 (20분)</div>
+      </div>
+      <div class="dm-card">
+        <div class="dm-icon">🎨</div>
+        <div class="dm-title">Ch.3 비서 제작</div>
+        <div class="dm-desc">진짜 앱으로 만들기<br>실습 + 발표 (75분)</div>
+      </div>
+      <div class="dm-card">
+        <div class="dm-icon">🎓</div>
+        <div class="dm-title">Ch.4 수료 + 로드맵</div>
+        <div class="dm-desc">앞으로의 학습 길<br>리소스 안내 (25분)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 1 — 윤리·저작권 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권">
+    <div class="chapter-cover">
+      <div class="chapter-num">CHAPTER · 01</div>
+      <div class="chapter-big">01</div>
+      <div class="chapter-title-text">AI 윤리·저작권·보안</div>
+      <div class="chapter-desc">왜 이걸 먼저 다룰까요?<br>오늘 우리가 만들 '내 결과물'을 진짜 '내 것'으로 만들기 위해서.</div>
+    </div>
+  </div>
+
+  <!-- 6: 왜 윤리부터? -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권">
+    <div class="slide-header center">
+      <div class="slide-tag">Why First?</div>
+      <h2 class="slide-title">왜 윤리를 먼저 다룰까요?</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="warning-box stagger">
+      <div class="wb-head">
+        <span class="wb-icon">⚖️</span>
+        <span class="wb-title">2026년 1월부터 — 인공지능기본법 시행</span>
+      </div>
+      <div class="wb-body">
+        한국 법이 바뀌었어요. <strong>AI 생성물에는 'AI로 만들었다'고 표시할 의무</strong>가 생겼습니다.<br><br>
+        📌 게다가 — <strong>AI가 단독으로 만든 결과물 그 자체는 저작권이 없어요.</strong> (저작권법상 저작물은 '인간의' 창작물)<br>
+        📌 그렇지만 — <strong>내가 충분히 다듬고 추가하면 '내 저작물'이 됩니다.</strong> (2025~2026 저작권위원회 안내서)<br>
+        📌 그 기준은 <strong>"단순 출력을 넘어선 인간의 창작적 기여"</strong> — 수정·재구성·선택·배열.<br><br>
+        즉, AI를 그냥 쓰는 게 아니라 <strong>'어떻게'</strong> 쓰느냐가 오늘 우리가 만들 '진짜 내 작품'을 결정합니다.
+      </div>
+    </div>
+  </div>
+
+  <!-- 7: 내 것 vs AI 것 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권">
+    <div class="slide-header center">
+      <div class="slide-tag">Mine vs AI's</div>
+      <h2 class="slide-title">'내 저작물'이 되려면?</h2>
+      <p class="slide-subtitle">단순 출력 vs 창작적 기여 — 한국 저작권위원회 안내서 기준</p>
+      <div class="divider"></div>
+    </div>
+    <div class="compare-2col stagger">
+      <div class="c2-col no">
+        <span class="c2-label">✗ 저작권 인정 안 됨</span>
+        <div class="c2-title">AI 산출물 그대로</div>
+        <ul class="c2-list">
+          <li>프롬프트만 입력하고 결과 그대로 사용</li>
+          <li>오탈자 정도만 수정</li>
+          <li>색상이나 크기만 살짝 변경</li>
+          <li>여러 결과 중 하나 고르기만</li>
+        </ul>
+      </div>
+      <div class="c2-col yes">
+        <span class="c2-label">✓ 저작권 인정됨 (내 저작물)</span>
+        <div class="c2-title">AI 활용 저작물</div>
+        <ul class="c2-list">
+          <li>AI 결과물을 <strong>상당한 수준으로 수정·재구성</strong> (단순 변경은 ✗)</li>
+          <li>내가 직접 쓴 글·그림을 입력값으로 사용</li>
+          <li>여러 산출물을 <strong>창의적으로 선택·배열</strong></li>
+          <li>AI는 참고만, 새 콘텐츠는 내가 만듦</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top: 24px; font-size: 14px; color: var(--muted); text-align: center;">
+      💡 핵심은 '비율'이 아니라 <strong style="color:var(--accent);">'내가 실질적으로 창작에 관여했는가'</strong> — 오늘은 'AI 초안 + 내 추가·편집' 흐름으로 만듭니다.
+    </p>
+  </div>
+
+  <!-- 8: 개인정보 NO -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권">
+    <div class="slide-header center">
+      <div class="slide-tag">Privacy & Security</div>
+      <h2 class="slide-title">Claude에 절대 넣지 말아야 할 것 5가지</h2>
+      <p class="slide-subtitle">한 번 보낸 정보는 회수가 어렵습니다. 보내기 전에 한 번 더 생각.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="checklist-5 stagger">
+      <div class="cl5-item">
+        <div class="cl5-num">1</div>
+        <div class="cl5-text"><strong>주민등록번호·여권번호·운전면허번호</strong> — 본인 것도, 가족·동료 것도 절대 X</div>
+      </div>
+      <div class="cl5-item">
+        <div class="cl5-num">2</div>
+        <div class="cl5-text"><strong>계좌번호·카드번호·비밀번호</strong> — 어떤 이유로도 입력하지 않기</div>
+      </div>
+      <div class="cl5-item">
+        <div class="cl5-num">3</div>
+        <div class="cl5-text"><strong>회사 기밀·미공개 자료</strong> — NDA가 걸린 자료는 사내 전용 AI만 사용</div>
+      </div>
+      <div class="cl5-item">
+        <div class="cl5-num">4</div>
+        <div class="cl5-text"><strong>고객·환자·학생 개인정보</strong> — 이름·전화번호·진료기록은 익명화 후 사용</div>
+      </div>
+      <div class="cl5-item">
+        <div class="cl5-num">5</div>
+        <div class="cl5-text"><strong>의료·법률·재무 중대 결정</strong> — 참고만, 결정은 반드시 전문가</div>
+      </div>
+    </div>
+    <p style="margin-top: 18px; font-size: 14px; color: var(--muted); text-align: center;">
+      💡 꼭 써야 한다면 — <strong style="color:var(--accent);">"홍길동" "010-0000-0000"</strong>처럼 가짜로 대체 후 입력
+    </p>
+  </div>
+
+  <!-- ========== USAGE POLICY 모듈 (슬라이드 8 뒤 삽입) ========== -->
+
+  <!-- 8-UP-1: 인트로 (백신 사례 hook) -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 이용정책">
+    <div class="big-quote">
+      <div class="slide-tag" style="text-align:center;">Anthropic Usage Policy</div>
+      <div class="quote-mark">"</div>
+      <div class="quote-text">
+        "백신 만들려다<br>
+        <em>계정이 정지된</em> 사람"이 있었어요.
+      </div>
+      <div class="quote-author" style="margin-top:20px;font-size:16px;color:#d0d8f0;line-height:1.7;">
+        Claude엔 <strong style="color:var(--accent);">'이용정책(Usage Policy)'</strong>이라는 게 있어요.<br>
+        모르고 어기면 정지될 수 있는데 — <strong style="color:var(--accent3);">선만 알면 마음 편히 쓸 수 있습니다.</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8-UP-2: 이용정책이란 + 위반하면 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 이용정책">
+    <div class="slide-header center">
+      <div class="slide-tag">What & Why</div>
+      <h2 class="slide-title">Claude 이용정책(Usage Policy)이란?</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="warning-box stagger">
+      <div class="wb-head">
+        <span class="wb-icon">📜</span>
+        <span class="wb-title">Anthropic이 정한 '이렇게는 쓰지 마세요' 규칙 (2025.9.15 시행)</span>
+      </div>
+      <div class="wb-body">
+        Claude를 쓰는 <strong>모든 사람</strong>에게 적용돼요. 안전팀(Safeguards)이 자동으로 탐지·모니터링합니다.<br><br>
+        ⚠️ 위반하면 — <strong>속도 제한 → 일시 정지 → 영구 종료</strong>까지 단계적으로 갈 수 있어요.<br>
+        ⚠️ 정지된 뒤 <strong>새 계정을 만들어 우회하는 것도 '추가 위반'</strong>입니다.<br><br>
+        👉 핵심은 <strong>'대부분은 자유, 몇 가지만 절대 금지'</strong> — 그 선만 알면 안전합니다. 겁먹을 필요 없어요.
+      </div>
+    </div>
+    <div class="src-note">출처: anthropic.com/legal/aup (Universal Usage Standards 외)</div>
+  </div>
+
+  <!-- 8-UP-3: 절대 금지 (상식선) -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 이용정책">
+    <div class="slide-header center">
+      <div class="slide-tag">Hard No · 절대 금지</div>
+      <h2 class="slide-title">상식선에서 — 무조건 안 되는 것들</h2>
+      <p class="slide-subtitle">우리 일과는 거의 무관하지만, 한 번 짚고 갑니다.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="chip-grid stagger">
+      <div class="chip bad"><div class="chip-ico">💣</div><div class="chip-body"><h4>무기·폭발물</h4><p>생화학·핵·폭발물 등 사람을 해치는 무기 설계·제조</p></div></div>
+      <div class="chip bad"><div class="chip-ico">🦠</div><div class="chip-body"><h4>악성코드·해킹</h4><p>바이러스·랜섬웨어 제작, 무단 시스템 침입</p></div></div>
+      <div class="chip bad"><div class="chip-ico">🛡️</div><div class="chip-body"><h4>아동 안전 침해</h4><p>아동 성적 콘텐츠는 AI 생성도 절대 금지 → 당국 신고</p></div></div>
+      <div class="chip bad"><div class="chip-ico">🔥</div><div class="chip-body"><h4>폭력·테러·증오</h4><p>폭력·극단주의·차별 선동 및 지원</p></div></div>
+      <div class="chip bad"><div class="chip-ico">🔞</div><div class="chip-body"><h4>성적 콘텐츠</h4><p>노골적 성행위 묘사·에로틱 채팅 등</p></div></div>
+      <div class="chip bad"><div class="chip-ico">⚖️</div><div class="chip-body"><h4>불법 행위 전반</h4><p>마약·인신매매·타인 저작권 침해 등 법 위반</p></div></div>
+    </div>
+  </div>
+
+  <!-- 8-UP-4: 일상에서 진짜 주의할 것 (핵심) -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 이용정책">
+    <div class="slide-header center">
+      <div class="slide-tag">Watch Out · 우리가 실수하기 쉬운 것</div>
+      <h2 class="slide-title">"몰라서" 어기기 쉬운 것들 — 이게 진짜 중요</h2>
+      <p class="slide-subtitle">재취업·창업·SNS 활동 중에 의외로 가까운 것들입니다.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="risk-list stagger">
+      <div class="risk-item"><div class="ri-x">✗</div><div class="ri-t"><strong>가짜 후기·리뷰·댓글</strong> 만들기 — 내 가게 별점 조작용 후기 생성 X</div></div>
+      <div class="risk-item"><div class="ri-x">✗</div><div class="ri-t"><strong>허위 의료·건강 정보</strong> — "이거 먹으면 병 낫는다" 식 가짜 효능 광고류</div></div>
+      <div class="risk-item"><div class="ri-x">✗</div><div class="ri-t"><strong>남의 개인정보 무단 수집·사칭</strong> — 동의 없이 연락처·얼굴·건강정보 처리 X</div></div>
+      <div class="risk-item"><div class="ri-x">✗</div><div class="ri-t"><strong>AI 결과를 사람이 쓴 척</strong> — 상대를 진짜 사람과 대화한다고 속이기 X</div></div>
+      <div class="risk-item"><div class="ri-x">✗</div><div class="ri-t"><strong>가짜 신분증·서류</strong> 위조, 스팸 대량 생성, 다단계·고금리 대출 홍보</div></div>
+      <div class="risk-item"><div class="ri-x">✗</div><div class="ri-t"><strong>타인 저작물 베끼기</strong> · 출처 없이 AI 글 그대로 제출(표절)</div></div>
+      <div class="risk-item"><div class="ri-x">✗</div><div class="ri-t"><strong>신체 비하·자해·섭식장애 조장</strong> — "내 몸매 평가·극단적 다이어트법"도 위반</div></div>
+      <div class="risk-item"><div class="ri-x">✗</div><div class="ri-t"><strong>가드레일 우회(탈옥)</strong> — 금지된 답을 억지로 끌어내려는 시도</div></div>
+    </div>
+  </div>
+
+  <!-- 8-UP-5: 백신 사례 정확히 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 이용정책">
+    <div class="slide-header center">
+      <div class="slide-tag">The Case · 왜 정지됐나</div>
+      <h2 class="slide-title">"백신 만들려다 정지" — 정확히 무슨 일?</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="case-card vaccine">
+      <div class="case-grid" style="margin-top:8px;">
+        <div class="case-section">
+          <h5>무엇이 문제였나</h5>
+          <p>백신(보안·안티바이러스) 프로그램을 만들려면 <strong>악성코드를 다뤄야</strong> 하죠. 그런데 이용정책은 <strong>"악성코드·랜섬웨어 등 악성 코드의 생성·배포"를 명시적으로 금지</strong>합니다. 의도가 좋아도, "이 악성코드 만들어줘 / 짜줘" 식 요청은 <strong>자동 탐지에 그대로 걸립니다.</strong></p>
+        </div>
+        <div class="case-section">
+          <h5>그럼 보안 공부는 못 하나? — 아니요</h5>
+          <p>정당한 방어적 보안은 <strong>허용</strong>됩니다. 핵심은 <strong>"권한"과 "목적"</strong>이에요. <strong>시스템 소유자의 동의가 있는 취약점 점검</strong>, 보안 개념 학습은 OK. "남의 시스템 뚫기 / 악성코드 제작"은 NO.</p>
+          <div class="case-lesson">
+            <strong>교훈 ① 의도가 좋아도 '악성코드 만들기'는 걸린다.</strong><br>
+            <strong>교훈 ② 보안 작업은 — 방어 목적·권한 보유를 분명히 밝히고, 실제 악성 코드 생성은 피하기.</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="src-note">근거: Usage Policy "컴퓨터·네트워크 시스템 침해 금지" 및 보안 강화 용도 지원 안내</div>
+  </div>
+
+  <!-- 8-UP-6: High-Risk + 챗봇 고지 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 이용정책">
+    <div class="slide-header center">
+      <div class="slide-tag">For Business · 창업·취업하는 분께</div>
+      <h2 class="slide-title">"금지는 아니지만, 조건이 붙는" 영역</h2>
+      <p class="slide-subtitle">사람에게 직접 영향 주는 일 + 챗봇을 만들 때 — 의무가 생깁니다.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="two-col stagger">
+      <div class="tc-col">
+        <span class="tag-hr">HIGH-RISK · 전문가 검토 + AI 고지</span>
+        <h3>🏥 사람에게 직접 영향 주는 조언</h3>
+        <div class="tc-sub">의료·법률·금융·보험·고용·주거</div>
+        <ul>
+          <li>병·약·진단 같은 <strong>의료</strong>, 법적 판단이 걸린 <strong>법률</strong> 조언</li>
+          <li>투자·대출 승인 같은 <strong>금융</strong> 결정</li>
+          <li><strong>이력서 자동 스크리닝·채용 결정</strong>, 임대·주거 심사</li>
+          <li>→ <strong>자격 있는 전문가 검토</strong> + 상대에게 <strong>"AI를 활용했다" 고지</strong> 필요</li>
+        </ul>
+      </div>
+      <div class="tc-col">
+        <span class="tag-hr">DISCLOSURE · "저는 AI예요" 알리기</span>
+        <h3>🤖 챗봇·AI 상담을 운영할 때</h3>
+        <div class="tc-sub">소비자와 직접 대화하는 모든 AI</div>
+        <ul>
+          <li>본인 가게·블로그에 <strong>상담 챗봇</strong>을 붙인다면</li>
+          <li>대화 시작 시 <strong>"사람이 아니라 AI와 대화 중"이라고 표시</strong></li>
+          <li>미성년자가 쓰는 서비스는 <strong>추가 가이드라인</strong> 준수</li>
+          <li>→ 핵심은 <strong>'속이지 않기'</strong>. 사람인 척 X</li>
+        </ul>
+      </div>
+    </div>
+    <div class="note-foot">💡 대부분은 '개인 활용'이라 여기까진 잘 안 닿지만 — <strong>창업·부업으로 챗봇/자동화 붙일 때</strong> 꼭 기억하세요.</div>
+  </div>
+
+  <!-- 8-UP-7: 안전 5계명 + 문제 시 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 이용정책">
+    <div class="slide-header center">
+      <div class="slide-tag">Stay Safe · 안전 사용 5계명</div>
+      <h2 class="slide-title">이것만 지키면 정지될 일 없어요</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="checklist-5 stagger">
+      <div class="cl5-item"><div class="cl5-num">1</div><div class="cl5-text"><strong>목적을 정직하게</strong> — 무엇을, 왜 하려는지 솔직히 적기 (특히 보안·민감 주제)</div></div>
+      <div class="cl5-item"><div class="cl5-num">2</div><div class="cl5-text"><strong>개인정보는 가명으로</strong> — 실명·연락처·민감정보는 "홍길동"으로 바꿔 입력</div></div>
+      <div class="cl5-item"><div class="cl5-num">3</div><div class="cl5-text"><strong>결과는 검증·표기</strong> — 사실 확인 + 공식 발행물엔 "AI 활용" 고지</div></div>
+      <div class="cl5-item"><div class="cl5-num">4</div><div class="cl5-text"><strong>속이지 않기</strong> — 가짜 후기·사칭·AI를 사람인 척 X</div></div>
+      <div class="cl5-item"><div class="cl5-num">5</div><div class="cl5-text"><strong>정지돼도 새 계정 X</strong> — 우회는 추가 위반. 정식 이의제기로</div></div>
+    </div>
+    <div class="note-foot" style="margin-top:18px;">
+      문제가 생기면 — 답변 아래 <strong>👎(thumbs down)</strong>로 신고, 또는 <strong>usersafety@anthropic.com</strong>으로 문의·이의제기.<br>
+      <span style="color:var(--muted);font-size:11px;">전체 정책 원문: anthropic.com/legal/aup · 본 슬라이드는 핵심 요약본입니다.</span>
+    </div>
+  </div>
+
+  <!-- ========== USAGE POLICY 모듈 끝 ========== -->
+
+  <!-- 8-A: 실제 사례 인트로 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 실제 사례">
+    <div class="big-quote">
+      <div class="slide-tag" style="text-align:center;">3 Real Cases</div>
+      <div class="quote-mark">"</div>
+      <div class="quote-text">
+        앞의 얘기는 이론이고,<br>
+        <em>이건 진짜 일어난 일</em>이에요.
+      </div>
+      <div class="quote-author" style="margin-top:20px;font-size:16px;color:#d0d8f0;line-height:1.7;">
+        다음 3장 — 2025~2026년에 실제로 벌어진 사례들.<br>
+        남의 일 같지만 — <strong style="color:var(--accent3);">우리한테도 충분히 일어날 수 있는 일</strong>입니다.
+      </div>
+    </div>
+  </div>
+
+  <!-- 8-B: 실제 사례 ① 일본 만화가 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 실제 사례">
+    <div class="slide-header center">
+      <div class="slide-tag">Case 01 · Cloud & Censorship</div>
+      <h2 class="slide-title">"비공개로 백업한 파일 때문에 — 구글 계정 통째로 정지"</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="case-card danger">
+      <div class="case-grid" style="margin-top:8px;">
+        <div class="case-left">
+          <div class="case-flag">🇯🇵 일본 · 2026년 5월 · 만화가 본인 SNS 공개</div>
+          <div class="case-headline">
+            한 만화가가 <em>본인이 그린 만화 파일을 구글 드라이브에 백업</em>했다가,
+            정책 위반 경고 → 재심사 요청 기각 → <em>구글 계정이 통째로 정지</em>됐어요.
+          </div>
+          <div class="case-meta">
+            📌 백업한 파일이 성인 콘텐츠라 구글 정책에 걸림 (비공개 파일도 자동 검사)<br>
+            📌 재심사 요청도 받아들여지지 않음<br>
+            📌 메일·드라이브 등 같은 계정으로 쓰던 서비스가 한 번에 차단
+          </div>
+        </div>
+        <div class="case-right">
+          <div class="case-section">
+            <h5>무엇이 문제였나</h5>
+            <p>구글 드라이브는 <strong>비공개 파일도 AI가 자동으로 검사</strong>합니다. 성인물·타인 저작물 등 정책 위반 콘텐츠가 발견되면 파일 삭제를 넘어 <strong>계정 자체가 정지</strong>될 수 있어요. 그러면 그 계정에 연결된 Gmail·사진·유튜브까지 한 번에 막힙니다.</p>
+          </div>
+          <div class="case-section">
+            <h5>우리에게 주는 교훈</h5>
+            <div class="case-lesson">
+              <strong>① 클라우드는 100% 안전한 금고가 아닙니다.</strong> 비공개 파일도 검사됩니다.<br><br>
+              <strong>② 정책에 걸릴 수 있는 자료(성인물·타인 저작물 등)는 클라우드에 두지 않기.</strong><br><br>
+              <strong>③ 중요한 자료는 로컬 백업 병행</strong> — 외장하드·USB. 한 계정 막히면 연동 서비스 전체가 끊깁니다.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="src-note">출처: 만화가 본인 SNS 게시(2026.5) 및 일본 IT 매체 보도 · 일부 세부 수치는 미확인이라 제외</div>
+  </div>
+
+  <!-- 8-C: 실제 사례 ② 가짜 의약사 광고 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 실제 사례">
+    <div class="slide-header center">
+      <div class="slide-tag">Case 02 · Legal Punishment</div>
+      <h2 class="slide-title">"AI 가짜 의사·약사 광고 — 이제 처벌 대상"</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="case-card warn">
+      <div class="case-grid" style="margin-top:8px;">
+        <div class="case-left">
+          <div class="case-flag">🇰🇷 한국 · 2026년 5월 26일 · 약사법·식품표시광고법 개정 공포</div>
+          <div class="case-headline">
+            <em>"AI로 만든 가짜 의사·약사"</em>가 제품을 추천하는 광고가<br>
+            <em>법으로 금지</em>됐습니다.
+          </div>
+          <div class="case-meta">
+            📌 2026년 5월 26일 공포 → <strong>약 6개월 뒤(11월 26일경)부터 시행</strong><br>
+            📌 SNS·블로그·인스타에서 자주 본 그 "친절한 약사님"<br>
+            📌 식품·건강기능식품·화장품·의약품 광고 모두 규제
+          </div>
+        </div>
+        <div class="case-right">
+          <div class="case-section">
+            <h5>왜 법이 바뀌었나</h5>
+            <p>SNS·온라인에서 <strong>"AI로 만든 가짜 의사·약사·교수"</strong>가 특정 제품을 추천하는 광고가 빠르게 확산. 진짜 전문가인 줄 알고 산 소비자 피해가 커졌습니다.</p>
+          </div>
+          <div class="case-section">
+            <h5>처벌 + 우리에게 주는 교훈</h5>
+            <div class="case-lesson">
+              <strong>① 처벌 수위(법마다 다름):</strong> 식품·건기식 광고는 <strong>최대 5년 이하 징역·5천만원</strong>, 의약품 광고는 <strong>1년 이하 징역·1천만원</strong>.<br><br>
+              <strong>② 본인 사업 광고에 AI 의사·약사 등장 절대 X.</strong> 처벌 대상.<br><br>
+              <strong>③ 한국 — 'AI로 만들었다' 표시 의무</strong> (인공지능기본법, 2026년 시행).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="src-note">출처: 식약처 발표 및 약사공론·데일리팜 보도(2026.5) · 처벌 조항은 약사법/식품표시광고법별로 상이</div>
+  </div>
+
+  <!-- 8-D: 실제 사례 ③ 지브리 스타일 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권 · 실제 사례">
+    <div class="slide-header center">
+      <div class="slide-tag">Case 03 · SNS Daily Life</div>
+      <h2 class="slide-title">"지브리 스타일로 내 사진 — 올려도 돼요?"</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="case-card alert">
+      <div class="case-grid" style="margin-top:8px;">
+        <div class="case-left">
+          <div class="case-flag">🌏 글로벌 · 2025년 3월~ · 카톡·인스타 점령</div>
+          <div class="case-headline">
+            ChatGPT-4o로 <em>"지브리 스타일"</em> 이미지 변환 열풍.<br>
+            그런데 — <em>미야자키 감독의 옛 발언</em>이 다시 회자됐어요.
+          </div>
+          <div class="case-meta">
+            📌 출시 직후 사용자 폭증 — 오픈AI도 "GPU가 녹는다"고 할 정도<br>
+            📌 카톡 프로필·인스타가 지브리 풍으로 도배<br>
+            📌 미야자키의 "삶에 대한 모독"은 <strong>2016년 다른 AI 영상</strong>에 한 말이 재조명된 것 (이번 트렌드 직접 반응 아님)
+          </div>
+        </div>
+        <div class="case-right">
+          <div class="case-section">
+            <h5>법적으로는?</h5>
+            <p><strong>'스타일' 자체는 저작권 보호 대상 X</strong> — 개인 SNS 게시는 법적 문제 없음.<br>
+            하지만 <strong>① 영업·광고에 쓰면 → 부정경쟁방지법 위반 가능</strong><br>
+            <strong>② 캐릭터를 직접 모방 → 저작권 침해 명확.</strong></p>
+          </div>
+          <div class="case-section">
+            <h5>우리에게 주는 교훈</h5>
+            <div class="case-lesson">
+              <strong>① 개인 SNS = OK</strong> · 단, 진짜 작가가 그린 것처럼 속이면 NG.<br><br>
+              <strong>② 가게·블로그 광고용 = 위험</strong> · "지브리 같은 우리 카페" 광고 X.<br><br>
+              <strong>③ 가장 안전 — 본인 사진 + 본인이 다듬은 결과물.</strong> '내 손길' 더하기.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="src-note">출처: 가디언·애니메이션매거진 등 보도(2025.3) · 미야자키 발언은 2016년 NHK 다큐 'The One Who Never Ends'</div>
+  </div>
+
+  <!-- 9: 안전 활용 체크리스트 -->
+  <div class="slide" data-chapter="Ch.1 윤리·저작권">
+    <div class="slide-header center">
+      <div class="slide-tag">Safe Practice</div>
+      <h2 class="slide-title">발행·공유 전 5가지 자가 점검</h2>
+      <p class="slide-subtitle">SNS·블로그·외부 공유 전 마지막 확인 단계.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="checklist-5 stagger">
+      <div class="cl5-item">
+        <div class="cl5-num">✓</div>
+        <div class="cl5-text"><strong>출처·인용 확인</strong> — 인용문·통계·이름은 1차 자료로 검증했는가? (2일차 팩트체크 5단계)</div>
+      </div>
+      <div class="cl5-item">
+        <div class="cl5-num">✓</div>
+        <div class="cl5-text"><strong>저작권 침해 검토</strong> — 특정 작가·캐릭터 화풍을 노골적으로 모방하지 않았는가?</div>
+      </div>
+      <div class="cl5-item">
+        <div class="cl5-num">✓</div>
+        <div class="cl5-text"><strong>AI 사용 표기</strong> — 공식 발행물은 "AI 도구를 활용했습니다" 표시 권장 (법상 표시 의무 흐름)</div>
+      </div>
+      <div class="cl5-item">
+        <div class="cl5-num">✓</div>
+        <div class="cl5-text"><strong>개인정보 노출 확인</strong> — 결과물에 실명·주소·전화번호가 남아있지 않은가?</div>
+      </div>
+      <div class="cl5-item">
+        <div class="cl5-num">✓</div>
+        <div class="cl5-text"><strong>'내 손길' 확인</strong> — 단순 출력을 넘어 내가 실질적으로 수정·재구성·재배열했는가?</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHAPTER 2 — 내 AI 비서 설계하기 (STEP 1) -->
+  <div class="slide" data-chapter="Ch.2 내 AI 비서 설계하기">
+    <div class="chapter-cover">
+      <div class="chapter-num">CHAPTER · 02 · STEP 1 설계</div>
+      <div class="chapter-big">02</div>
+      <div class="chapter-title-text">내 AI 비서 — 설계</div>
+      <div class="chapter-desc">바로 만들지 않아요.<br>"어떤 비서가 필요한가"부터 정합니다 — 이게 다음 단계(제작)의 설계도예요.</div>
+    </div>
+  </div>
+
+  <!-- 11: AI 비서란? -->
+  <div class="slide" data-chapter="Ch.2 내 AI 비서 설계하기">
+    <div class="big-quote">
+      <div class="quote-mark">"</div>
+      <div class="quote-text">
+        AI 비서<br>
+        = 내 일을 <em>대신해주는 사람</em>이 아니라<br>
+        내 일을 <em>10배 빠르게 해주는 동료</em>
+      </div>
+      <div class="quote-author" style="margin-top:20px;font-size:16px;color:#d0d8f0;line-height:1.7;">
+        24시간 일하고, 절대 짜증 안 내고, 어떤 일도 마다 안 해요.<br>
+        오늘은 이 비서를 — <strong style="color:var(--accent);">텍스트가 아니라 '앱'으로</strong> 만들어 봅니다.
+      </div>
+    </div>
+  </div>
+
+  <!-- 12: 아티팩트 개념 + 배포 안내 -->
+  <div class="slide" data-chapter="Ch.2 내 AI 비서 설계하기">
+    <div class="slide-header center">
+      <div class="slide-tag">What is an Artifact?</div>
+      <h2 class="slide-title">우리가 만들 것 — 텍스트가 아니라 '앱'</h2>
+      <p class="slide-subtitle">아티팩트 = Claude의 답이 화면 옆에 '진짜 쓰는 도구'로 만들어지는 기능.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="two-col stagger">
+      <div class="tc-col">
+        <span class="tag-hr">BEFORE · 지금까지</span>
+        <h3>📄 읽는 결과물 (텍스트)</h3>
+        <div class="tc-sub">답을 읽고 복사해서 쓰기</div>
+        <ul>
+          <li>답이 '글'로 나옴 — 읽고 복사</li>
+          <li>필요할 때마다 매번 다시 질문</li>
+          <li>버튼도, 입력창도 없음</li>
+        </ul>
+      </div>
+      <div class="tc-col">
+        <span class="tag-hr">오늘 · 아티팩트</span>
+        <h3>🖥️ 쓰는 결과물 (앱)</h3>
+        <div class="tc-sub">누르고 입력하며 바로 사용</div>
+        <ul>
+          <li>버튼·입력창이 있는 <strong>화면</strong></li>
+          <li>그 안에서 진짜로 대화가 됨</li>
+          <li>결과물이 진짜 <strong>'내 비서 앱'</strong>이 됨</li>
+        </ul>
+      </div>
+    </div>
+    <p style="margin-top: 18px; font-size: 13.5px; color: var(--muted); text-align: center;">
+      💡 이 앱은 <strong style="color:var(--accent);">Claude 안에서 작동·공유</strong>됩니다. (외부 사이트 배포는 추가 설정이 필요해 오늘은 다루지 않아요)
+    </p>
+  </div>
+
+  <!-- 13: 어떤 비서를 만들까 (메뉴) -->
+  <div class="slide" data-chapter="Ch.2 내 AI 비서 설계하기">
+    <div class="slide-header center">
+      <div class="slide-tag">Pick One</div>
+      <h2 class="slide-title">어떤 비서를 만들까요?</h2>
+      <p class="slide-subtitle">본인 상황에 가장 가까운 거 하나 — 이게 오늘 만들 '내 비서'입니다.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="project-types stagger">
+      <div class="pt-card">
+        <div class="pt-emoji">🍳</div>
+        <div class="pt-title">요리 비서</div>
+        <div class="pt-who">FOR · 집밥·살림</div>
+        <div class="pt-output">있는 재료로 만들 <strong>요리를 추천</strong>해주는 비서</div>
+      </div>
+      <div class="pt-card">
+        <div class="pt-emoji">📱</div>
+        <div class="pt-title">SNS 글 비서</div>
+        <div class="pt-who">FOR · 가게·창업·브랜딩</div>
+        <div class="pt-output">인스타·블로그 <strong>글을 대신 써주는</strong> 비서</div>
+      </div>
+      <div class="pt-card">
+        <div class="pt-emoji">💌</div>
+        <div class="pt-title">답장 비서</div>
+        <div class="pt-who">FOR · 업무·소통</div>
+        <div class="pt-output">메일·메시지를 <strong>정중하게 다듬어주는</strong> 비서</div>
+      </div>
+      <div class="pt-card">
+        <div class="pt-emoji">🌱</div>
+        <div class="pt-title">응원·코치 비서</div>
+        <div class="pt-who">FOR · 재취업 준비</div>
+        <div class="pt-output">구직을 <strong>격려하고 코칭</strong>해주는 따뜻한 비서</div>
+      </div>
+    </div>
+    <p style="margin-top: 18px; font-size: 14px; color: var(--muted); text-align: center;">
+      💡 위에 없으면 — <strong style="color:var(--accent);">'직접 만들기'</strong> (가계부·자녀학습·일정 등 본인만의 비서)
+    </p>
+  </div>
+
+  <!-- 14: 설계도 4가지 = 지침서 -->
+  <div class="slide" data-chapter="Ch.2 내 AI 비서 설계하기">
+    <div class="slide-header center">
+      <div class="slide-tag">Blueprint · 5min</div>
+      <h2 class="slide-title">설계도 — 4가지만 정하면 끝</h2>
+      <p class="slide-subtitle">이 4가지가 곧 다음 단계의 '빌드 프롬프트'가 됩니다. 종이에 5분 적어보세요.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="agent-conditions stagger">
+      <div class="ac-card">
+        <div class="ac-emoji">🎯</div>
+        <div class="ac-title">① 무슨 일을</div>
+        <div class="ac-desc">이 비서가 도와줄 한 가지. "냉장고 재료로 저녁 추천"</div>
+      </div>
+      <div class="ac-card">
+        <div class="ac-emoji">🎭</div>
+        <div class="ac-title">② 어떤 말투로</div>
+        <div class="ac-desc">친근하게 / 전문가처럼 / 다정하게 등 성격·톤</div>
+      </div>
+      <div class="ac-card">
+        <div class="ac-emoji">🏷️</div>
+        <div class="ac-title">③ 비서 이름</div>
+        <div class="ac-desc">부를 이름과 아이콘. "우리집 요리 비서 🍳"</div>
+      </div>
+      <div class="ac-card">
+        <div class="ac-emoji">💬</div>
+        <div class="ac-title">④ 예시 질문 3개</div>
+        <div class="ac-desc">처음 화면에 띄울, 자주 쓸 질문 3개</div>
+      </div>
+    </div>
+    <div class="prompt-box" style="max-width:1000px; margin-top:18px; font-size:13px;">[내 비서 설계도]   ① 하는 일: ____________      ② 말투: ____________
+③ 이름: ____________            ④ 예시 질문: ______ / ______ / ______</div>
+  </div>
+
+  <!-- CHAPTER 3 — 내 AI 비서 제작하기 (STEP 2 · CLIMAX) -->
+  <div class="slide" data-chapter="Ch.3 내 AI 비서 제작하기">
+    <div class="chapter-cover">
+      <div class="chapter-num">CHAPTER · 03 · STEP 2 제작 · CLIMAX</div>
+      <div class="chapter-big">03</div>
+      <div class="chapter-title-text">내 AI 비서 — 제작</div>
+      <div class="chapter-desc">방금 만든 설계도를 — 진짜 작동하는 앱으로.<br>3일 강의의 클라이맥스입니다.</div>
+    </div>
+  </div>
+
+  <!-- 강사 시연 ① : 설계도 → 앱 -->
+  <div class="slide" data-chapter="Ch.3 내 AI 비서 제작하기">
+    <div class="slide-header center">
+      <div class="slide-tag">Live Demo ① · 설계도 → 앱</div>
+      <h2 class="slide-title">강사 시연 — 설계도를 그대로 프롬프트로</h2>
+      <p class="slide-subtitle">방금 정한 4가지를 빈 채팅에 넣으면 — 앱이 만들어집니다.</p>
+      <div class="divider"></div>
+    </div>
+    <div style="width:100%; max-width:1000px;" class="stagger">
+      <div class="prompt-box" style="font-size:14px;">Claude야, 내 폰처럼 쓰는 'AI 비서 앱'을 아티팩트로 만들어줘.
+· 이름: [내 비서 이름]
+· 하는 일: [설계도 ①]
+· 말투: [설계도 ②]
+· 처음 화면에 예시 질문 버튼 3개: [설계도 ④]
+· 실제로 내 메시지에 답하도록 Claude API를 써줘
+· 따뜻하고 친근한 한국어, 채팅(말풍선) 디자인으로</div>
+      <div class="warning-box" style="margin-top:18px; padding:20px 24px;">
+        <div class="wb-body" style="font-size:15px;">
+          🔑 <strong>비밀은 딱 한 줄 — "실제로 답하도록 Claude API를 써줘".</strong><br>
+          이 말이 있어야 그림이 아니라 <strong>진짜 대화가 되는 앱</strong>이 됩니다.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 강사 시연 ② : 말로 다듬기 -->
+  <div class="slide" data-chapter="Ch.3 내 AI 비서 제작하기">
+    <div class="slide-header center">
+      <div class="slide-tag">Live Demo ② · 말로 고치기</div>
+      <h2 class="slide-title">코드 0줄 — 대화로 계속 다듬기</h2>
+      <p class="slide-subtitle">"이렇게 바꿔줘" 한마디면 앱이 그 자리에서 바뀝니다. 이게 진짜 매력.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="connectors-grid stagger" style="grid-template-columns: repeat(3, 1fr);">
+      <div class="cg-card">
+        <div class="cg-app"><span class="cg-app-icon">🎨</span><span class="cg-app-name">색 바꾸기</span></div>
+        <div class="cg-use">분위기를 바꿔요</div>
+        <div class="cg-example">"전체 색을 따뜻한 베이지로 바꿔줘"</div>
+      </div>
+      <div class="cg-card">
+        <div class="cg-app"><span class="cg-app-icon">➕</span><span class="cg-app-name">버튼 추가</span></div>
+        <div class="cg-use">기능을 늘려요</div>
+        <div class="cg-example">"예시 질문 버튼 3개 더 추가해줘"</div>
+      </div>
+      <div class="cg-card">
+        <div class="cg-app"><span class="cg-app-icon">🎭</span><span class="cg-app-name">비서 성격</span></div>
+        <div class="cg-use">말투를 바꿔요</div>
+        <div class="cg-example">"비서를 더 친근하고 유머있게"</div>
+      </div>
+      <div class="cg-card">
+        <div class="cg-app"><span class="cg-app-icon">💾</span><span class="cg-app-name">저장 기능</span></div>
+        <div class="cg-use">결과를 보관해요</div>
+        <div class="cg-example">"마음에 든 답변 저장 버튼 넣어줘"</div>
+      </div>
+      <div class="cg-card">
+        <div class="cg-app"><span class="cg-app-icon">🔤</span><span class="cg-app-name">글씨 크게</span></div>
+        <div class="cg-use">잘 보이게 해요</div>
+        <div class="cg-example">"글씨를 더 크고 잘 보이게 해줘"</div>
+      </div>
+      <div class="cg-card">
+        <div class="cg-app"><span class="cg-app-icon">🙂</span><span class="cg-app-name">인사말</span></div>
+        <div class="cg-use">첫 화면을 바꿔요</div>
+        <div class="cg-example">"첫 인사말을 더 다정하게 바꿔줘"</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 실습 : 본인 비서 제작 (50min) -->
+  <div class="slide" data-chapter="Ch.3 내 AI 비서 제작하기">
+    <div class="slide-header">
+      <div class="slide-tag">Your Turn · 50min</div>
+      <h2 class="slide-title">실습 — 내 설계도를 진짜 앱으로</h2>
+      <p class="slide-subtitle">코딩 0줄. 50분 뒤 각자 작동하는 'AI 비서 앱' 1개 완성이 목표.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="design-steps stagger">
+      <div class="ds-step">
+        <div class="ds-num">1</div>
+        <div class="ds-content">
+          <div class="ds-title">⏰ 0~5분 · 설계도 → 프롬프트</div>
+          <div class="ds-desc">아까 적은 4가지를 빌드 프롬프트에 채워 빈 채팅에 입력 → 앱 생성</div>
+        </div>
+        <div class="ds-prompt">"내 폰처럼 쓰는
+[○○ 비서] 앱을
+아티팩트로 만들어줘.
+Claude API를 써줘."</div>
+      </div>
+      <div class="ds-step">
+        <div class="ds-num">2</div>
+        <div class="ds-content">
+          <div class="ds-title">⏰ 5~30분 · 빌드 & 다듬기</div>
+          <div class="ds-desc">만들어진 앱을 색·버튼·성격·인사말까지 말로 수정. 마음에 들 때까지 반복</div>
+        </div>
+        <div class="ds-prompt">"색 바꿔줘"
+"버튼 추가해줘"
+"인사말 다정하게"</div>
+      </div>
+      <div class="ds-step">
+        <div class="ds-num">3</div>
+        <div class="ds-content">
+          <div class="ds-title">⏰ 30~42분 · 검증</div>
+          <div class="ds-desc">비서에 실제 질문 던져보고, Ch.1 자가 점검 5가지로 안전 확인</div>
+        </div>
+        <div class="ds-prompt">실제로 써보기:
+"오늘 저녁 추천해줘"
+등 3개 질문 테스트</div>
+      </div>
+      <div class="ds-step">
+        <div class="ds-num">4</div>
+        <div class="ds-content">
+          <div class="ds-title">⏰ 42~50분 · 완성</div>
+          <div class="ds-desc">마음에 드는 상태로 마무리. 화면 캡처하거나 대화 저장해두기</div>
+        </div>
+        <div class="ds-prompt">잘 안 되면:
+"처음부터 더
+간단하게 다시
+만들어줘"</div>
+      </div>
+    </div>
+    <p style="margin-top: 16px; font-size: 13px; color: var(--muted); text-align: center;">
+      💡 막히면 손 들어주세요 ✋ 강사가 1:1로 도와드립니다. · 이 앱은 Claude 안에서 작동·공유돼요.
+    </p>
+  </div>
+
+  <!-- 공유 -->
+  <div class="slide" data-chapter="Ch.3 내 AI 비서 제작하기">
+    <div class="slide-header center">
+      <div class="slide-tag">Showcase · 15min</div>
+      <h2 class="slide-title">내 비서 자랑 시간</h2>
+      <p class="slide-subtitle">옆 사람과 서로 시연 → 희망자 3명 전체 발표 → 마지막 박수.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="domain-grid stagger">
+      <div class="dm-card">
+        <div class="dm-icon">👥</div>
+        <div class="dm-title">1. 짝꿍 시연 (8분)</div>
+        <div class="dm-desc">옆 분과 서로 내 비서에 질문 1개씩 넣어보며 자랑 + 피드백</div>
+      </div>
+      <div class="dm-card">
+        <div class="dm-icon">🎤</div>
+        <div class="dm-title">2. 희망자 발표 (5분)</div>
+        <div class="dm-desc">2~3명. 어떤 비서를 왜 만들었는지, 어디서 막혔는지</div>
+      </div>
+      <div class="dm-card">
+        <div class="dm-icon">👏</div>
+        <div class="dm-title">3. 박수 + 사진 (2분)</div>
+        <div class="dm-desc">3일간의 여정 마무리. 단체사진 1장 남기기</div>
+      </div>
+    </div>
+    <p style="margin-top: 28px; font-size: 16px; color: #d0d8f0; text-align: center; max-width: 900px;">
+      💡 발표 부담스러운 분 — 화면만 보여줘도 OK. 핵심은 <strong style="color:var(--accent);">"내가 만든 AI 비서가 있다"</strong>는 사실.
+    </p>
+  </div>
+
+  <!-- CHAPTER 4 — 수료 + 로드맵 -->
+  <div class="slide" data-chapter="Ch.4 수료 + 로드맵">
+    <div class="chapter-cover">
+      <div class="chapter-num">CHAPTER · 04 · GRADUATION</div>
+      <div class="chapter-big">04</div>
+      <div class="chapter-title-text">수료 + 다음 단계</div>
+      <div class="chapter-desc">3일간 정말 수고 많으셨어요.<br>그리고 이건 시작일 뿐입니다.</div>
+    </div>
+  </div>
+
+  <!-- 24: 3일 회고 -->
+  <div class="slide" data-chapter="Ch.4 수료 + 로드맵">
+    <div class="slide-header center">
+      <div class="slide-tag">Achievements</div>
+      <h2 class="slide-title">3일 동안 우리가 이뤄낸 것들</h2>
+      <div class="divider"></div>
+    </div>
+    <div class="checklist stagger">
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">Claude를 설치하고 <strong>내 스타일</strong>로 세팅했습니다</div>
+      </div>
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">프롬프트 공식과 <strong>3단계 진화 프레임워크</strong>를 익혔습니다</div>
+      </div>
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">실무 이메일·이력서·자소서 — <strong>실제 업무 패턴</strong>을 마스터했습니다</div>
+      </div>
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">정보 요약·비교 분석·<strong>팩트체크 5단계</strong>를 배웠습니다</div>
+      </div>
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">AI 윤리·저작권·개인정보 보호 — <strong>안전한 활용법</strong>을 알게 됐습니다</div>
+      </div>
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">나만의 AI 비서를 <strong>아티팩트(앱)</strong>로 직접 만들었습니다</div>
+      </div>
+      <div class="check-item">
+        <div class="check-box">✓</div>
+        <div class="check-text">실제 <strong>'내 작품'</strong>을 하나 완성해서 손에 쥐었습니다</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 25: 앞으로의 로드맵 -->
+  <div class="slide" data-chapter="Ch.4 수료 + 로드맵">
+    <div class="slide-header center">
+      <div class="slide-tag">Roadmap</div>
+      <h2 class="slide-title">앞으로의 학습 로드맵</h2>
+      <p class="slide-subtitle">오늘이 끝이 아니에요. 3개월 안에 진짜 'AI 활용자'가 되는 길.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="roadmap stagger">
+      <div class="rm-item">
+        <div class="rm-period">1주차</div>
+        <div class="rm-content">
+          <h4>🔁 복습 + 일상 적용</h4>
+          <p>오늘 만든 AI 비서를 매일 한 번씩 써보기. 이메일 1통, 정보 검색 1번, 작은 작업 1개라도.</p>
+        </div>
+      </div>
+      <div class="rm-item">
+        <div class="rm-period">2~4주차</div>
+        <div class="rm-content">
+          <h4>📈 비서 1명 더 늘리기</h4>
+          <p>본인 일상에 필요한 두 번째 AI 비서 만들기. 가계부·요리·자녀 학습 도우미 등.</p>
+        </div>
+      </div>
+      <div class="rm-item">
+        <div class="rm-period">1~2개월</div>
+        <div class="rm-content">
+          <h4>🎨 본격 콘텐츠 만들기</h4>
+          <p>블로그·인스타·뉴스레터 중 하나 정해서 주 1회 발행. AI 비서 + 본인 손길로.</p>
+        </div>
+      </div>
+      <div class="rm-item">
+        <div class="rm-period">3개월~</div>
+        <div class="rm-content">
+          <h4>🚀 수익화·취업 연결</h4>
+          <p>AI 활용 역량을 이력서·포트폴리오에 추가. 면접에서 본인 AI 비서 시연 가능.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 26: 무료 학습 리소스 -->
+  <div class="slide" data-chapter="Ch.4 수료 + 로드맵">
+    <div class="slide-header center">
+      <div class="slide-tag">Free Resources</div>
+      <h2 class="slide-title">계속 배우고 싶다면 — 무료 리소스</h2>
+      <p class="slide-subtitle">유료 강의 안 들어도 됩니다. 이것만 잘 활용해도 충분.</p>
+      <div class="divider"></div>
+    </div>
+    <div class="resources-grid stagger">
+      <div class="rc-card">
+        <div class="rc-tag">공식 문서 · 무료</div>
+        <div class="rc-name">📚 Claude 공식 도움말</div>
+        <div class="rc-desc">support.claude.com — 새 기능, 사용법, 트러블슈팅. <strong>가장 정확하고 최신</strong></div>
+      </div>
+      <div class="rc-card">
+        <div class="rc-tag">유튜브 · 무료</div>
+        <div class="rc-name">🎬 'Claude' '생성형AI' 검색</div>
+        <div class="rc-desc">한국어 채널 늘어나는 중. <strong>실전 활용 사례</strong>가 풍부함</div>
+      </div>
+      <div class="rc-card">
+        <div class="rc-tag">정부 지원 · 무료</div>
+        <div class="rc-name">🏛 K-MOOC · 디지털배움터</div>
+        <div class="rc-desc">www.kmooc.kr · 디지털배움터(디벗) — <strong>여성·중장년 대상 AI 강좌</strong> 다수</div>
+      </div>
+      <div class="rc-card">
+        <div class="rc-tag">실무 가이드 · 무료</div>
+        <div class="rc-name">📖 한국저작권위원회</div>
+        <div class="rc-desc">www.copyright.or.kr — <strong>생성형 AI 저작권 등록 안내서</strong> 다운로드 가능</div>
+      </div>
+      <div class="rc-card">
+        <div class="rc-tag">실전 학습 · 무료</div>
+        <div class="rc-name">💪 매일 1프롬프트 챌린지</div>
+        <div class="rc-desc">하루에 한 번씩 새로운 일에 Claude 써보기. <strong>실력의 90%는 사용량</strong></div>
+      </div>
+      <div class="rc-card">
+        <div class="rc-tag">중랑여성센터 · 무료</div>
+        <div class="rc-name">🏫 후속 강좌·재수강</div>
+        <div class="rc-desc">중급·고급 AI 강좌 개설 예정. <strong>센터 공지</strong> 주기적 확인</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 27: 마지막 한 마디 -->
+  <div class="slide" data-chapter="DAY 03 · 졸업">
+    <div class="big-quote">
+      <div class="quote-mark">"</div>
+      <div class="quote-text">
+        3일 전 여러분은<br>
+        <em>"AI 잘 모르는 사람"</em>이었어요.<br><br>
+        오늘 여러분은<br>
+        <em>"AI를 설계할 줄 아는 사람"</em>입니다.
+      </div>
+      <div class="quote-author" style="margin-top:24px;font-size:16px;color:#d0d8f0;line-height:1.8;">
+        AI는 점점 더 좋아질 거예요.<br>
+        그런데 진짜 차별점은 — <strong style="color:var(--accent3);">'무엇을 만들지 아는 사람'</strong>이에요.<br><br>
+        그 사람이 이제 여러분이고요.
+      </div>
+    </div>
+  </div>
+
+  <!-- 28: 수료 -->
+  <div class="slide" data-chapter="🎓 수료">
+    <div class="graduation">
+      <div class="grad-emoji">🎓</div>
+      <div class="grad-title">수료를 진심으로 축하합니다</div>
+      <div class="grad-sub">
+        AI 리터러시: 생성AI 입문과 업무 활용<br>
+        <em>3일 · 12시간 과정 · 2026 봄</em><br><br>
+        중랑여성인력개발센터<br>
+        강사 오정협
+      </div>
+      <div style="margin-top: 32px; padding: 20px 32px;
+        background: linear-gradient(135deg, rgba(167,139,250,.15), rgba(251,191,36,.1));
+        border: 1px solid rgba(251,191,36,.3); border-radius: 16px;
+        display: inline-block;">
+        <div style="font-size: 18px; font-weight: 700; color: var(--accent3); margin-bottom: 6px;">
+          📸 단체사진 한 장 남기고 갈게요
+        </div>
+        <div style="font-size: 14px; color: var(--muted);">
+          앞으로 본인의 AI 여정을 응원합니다 — 언제든 다시 만나요 👋
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="nav">
+  <button class="nav-btn" id="prev">←</button>
+  <span id="slide-counter">1 / 1</span>
+  <button class="nav-btn" id="next">→</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const counter = document.getElementById('slide-counter');
+  const bar = document.getElementById('progress-bar');
+  const chapterTag = document.getElementById('chapter-tag');
+  let cur = 0;
+  function go(n) {
+    if (n < 0 || n >= slides.length) return;
+    slides[cur].classList.remove('active');
+    slides[cur].classList.add('exit');
+    setTimeout(() => slides[cur].classList.remove('exit'), 400);
+    cur = n;
+    slides[cur].classList.add('active');
+    counter.textContent = `${cur + 1} / ${slides.length}`;
+    bar.style.width = `${((cur + 1) / slides.length) * 100}%`;
+    const ch = slides[cur].dataset.chapter;
+    if (ch) chapterTag.textContent = ch;
+  }
+  document.getElementById('prev').onclick = () => go(cur - 1);
+  document.getElementById('next').onclick = () => go(cur + 1);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); go(cur + 1); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); go(cur - 1); }
+  });
+  counter.textContent = `1 / ${slides.length}`;
+  bar.style.width = `${(1 / slides.length) * 100}%`;
+</script>
+</body>
+</html>
